@@ -1,0 +1,47 @@
+name: Build APK
+
+on:
+  push:
+    paths:
+      - 'input/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code lao
+        uses: actions/checkout@v4
+
+      - name: Config parho aur app tayyar karo
+        run: |
+          APP_NAME=$(grep '^app_name=' input/config.txt | cut -d= -f2- | tr -d '\r')
+          PKG=$(grep '^package_name=' input/config.txt | cut -d= -f2- | tr -d '\r')
+          VER=$(grep '^version_name=' input/config.txt | cut -d= -f2- | tr -d '\r')
+          echo "App: $APP_NAME | Package: $PKG | Version: $VER"
+          cp input/index.html app/src/main/assets/index.html
+          sed -i "s|<string name=\"app_name\">.*</string>|<string name=\"app_name\">$APP_NAME</string>|" app/src/main/res/values/strings.xml
+          sed -i "s|applicationId \".*\"|applicationId \"$PKG\"|" app/build.gradle
+          sed -i "s|versionName \".*\"|versionName \"$VER\"|" app/build.gradle
+          echo "APP_NAME=$APP_NAME" >> $GITHUB_ENV
+
+      - name: Java 17 lagao
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle lagao
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: APK banao
+        run: gradle assembleDebug --stacktrace
+
+      - name: APK upload karo
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
